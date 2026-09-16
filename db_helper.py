@@ -238,3 +238,55 @@ def get_recommendations(user_id):
         recommendations.append("✅ لا توجد ملاحظات حرجة حاليًا — إنفاقك يبدو متوازنًا")
 
     return recommendations
+
+def answer_question(user_id, question):
+    question = question.lower()
+
+    total = get_total_expenses(user_id)
+    by_category = get_totals_by_category(user_id)
+    by_month = get_totals_by_month(user_id)
+    forecast = forecast_next_month(user_id)
+    insights = get_smart_insights(user_id)
+    alerts = check_budget_alerts(user_id)
+    recommendations = get_recommendations(user_id)
+
+    if any(word in question for word in ["كم صرفت", "اجمالي", "إجمالي", "total", "مجموع"]):
+        return f"إجمالي مصاريفك حتى الآن هو {total} ريال."
+
+    if any(word in question for word in ["اعلى فئة", "أعلى فئة", "اكبر مصروف", "أكبر فئة"]):
+        if by_category:
+            highest = max(by_category, key=lambda x: x[1])
+            return f"أعلى فئة إنفاق عندك هي {highest[0]} بمبلغ {highest[1]} ريال."
+        return "ما فيه بيانات كافية للإجابة على هذا السؤال."
+
+    if any(word in question for word in ["زايدة", "زادت", "نمو", "ارتفاع", "increase"]):
+        if len(by_month) >= 2:
+            last = by_month[-1][1]
+            prev = by_month[-2][1]
+            change = ((last - prev) / prev) * 100
+            if change > 0:
+                return f"نعم، مصاريفك زادت بنسبة {change:.1f}% مقارنة بالشهر السابق."
+            else:
+                return f"لا، مصاريفك انخفضت بنسبة {abs(change):.1f}% مقارنة بالشهر السابق."
+        return "أحتاج بيانات شهرين على الأقل عشان أجاوب على هذا السؤال."
+
+    if any(word in question for word in ["توقع", "الشهر الجاي", "القادم", "forecast"]):
+        if forecast:
+            return f"بناءً على نمط إنفاقك، أتوقع مصاريف الشهر الجاي حوالي {forecast} ريال."
+        return "أحتاج بيانات كافية (شهرين على الأقل) عشان أقدر أتوقع الشهر الجاي."
+
+    if any(word in question for word in ["ميزانية", "تجاوز", "budget"]):
+        if alerts:
+            return " | ".join(alerts)
+        return "كل فئاتك ضمن الميزانية المتوقعة حاليًا، ما فيه تجاوزات."
+
+    if any(word in question for word in ["نصيحة", "توصية", "اقتراح", "recommend"]):
+        return " | ".join(recommendations)
+
+    if any(word in question for word in ["فئة", "فئات", "categories", "تصنيف"]):
+        if by_category:
+            details = ", ".join([f"{cat}: {amt}" for cat, amt in by_category])
+            return f"مصاريفك موزعة على هذي الفئات: {details}."
+        return "ما فيه مصاريف مسجلة بعد."
+
+    return "ما قدرت أفهم سؤالك بالضبط. جرب تسأل عن: الإجمالي، أعلى فئة، هل زادت المصاريف، التوقع، الميزانية، أو التوصيات."

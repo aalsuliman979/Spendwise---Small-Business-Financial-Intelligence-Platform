@@ -4,7 +4,7 @@ from db_helper import (
     init_tables, create_user, authenticate_user, add_expense,
     get_total_expenses, get_totals_by_category, get_totals_by_month,
     forecast_next_month, get_smart_insights, check_budget_alerts, get_recommendations,
-    get_all_expenses, get_expense_by_id, update_expense, delete_expense
+    get_all_expenses, get_expense_by_id, update_expense, delete_expense, answer_question
 )
 
 app = Flask(__name__)
@@ -154,7 +154,7 @@ def login():
             session["company_name"] = user["company_name"]
             return redirect("/dashboard")
         else:
-            message = '<div class="error">اسم المستخدم أو كلمة المرور غلط</div>'
+            message = '<div class="error">اسم المستخدم أو كلمة المرور خطأ</div>'
 
     body = f"""
     {message}
@@ -279,7 +279,7 @@ def landing():
     </section>
     <footer class="footer" id="footer"><div class="footer-bottom">
         <p>© 2026 حِصافة — Financial Intelligence Platform</p>
-        <p>جميع الحقوق محفوظة لحصافة</p>
+        <p>جميع الحقوق محفوظة لـ حِصافة</p>
     </div></footer>
     <script>
         const heroSection = document.getElementById('heroSection');
@@ -352,6 +352,7 @@ def dashboard():
             <div class="topbar-logo"><img src="/static/logo.png" alt="حِصافة"></div>
             <div class="subtitle">{company_name}</div>
         </div>
+                <a href="/ask" class="logout-link" style="margin-left:16px;">🧠 اسأل حِصافة</a>
         <a href="/logout" class="logout-link">تسجيل الخروج</a>
     </div>
     <div class="container">
@@ -365,7 +366,7 @@ def dashboard():
         html += f'<div class="stat-card"><div class="stat-label">📈 توقع الشهر الجاي</div><div class="stat-value blue">{forecast}</div></div>'
     html += f'<div class="stat-card"><div class="stat-label">📊 عدد الفئات</div><div class="stat-value orange">{len(by_category)}</div></div></div>'
 
-    html += '<div class="section"><div class="section-title">📂 حسب الفئة</div>'
+    html += '<div class="section"><div class="section-title">حسب الفئة</div>'
     for category, amount in by_category:
         html += f'<div class="row"><span>{category}</span><span class="amount">{amount}</span></div>'
     html += "</div>"
@@ -389,12 +390,12 @@ def dashboard():
         '''
     html += "</div>"
 
-    html += '<div class="section"><div class="section-title">🧠 تحليل ذكي</div>'
+    html += '<div class="section"><div class="section-title"> تحليل ذكي</div>'
     for insight in insights:
         html += f'<div class="insight-badge">{insight}</div>'
     html += "</div>"
 
-    html += '<div class="section"><div class="section-title">💰 تنبيهات الميزانية</div>'
+    html += '<div class="section"><div class="section-title"> تنبيهات الميزانية</div>'
     if budget_alerts:
         for alert in budget_alerts:
             html += f'<div class="insight-badge">{alert}</div>'
@@ -510,6 +511,35 @@ def delete(expense_id):
     user_id = session["user_id"]
     delete_expense(expense_id, user_id)
     return redirect("/dashboard")
+
+@app.route("/ask", methods=["GET", "POST"])
+def ask():
+    if "user_id" not in session:
+        return redirect("/login")
+
+    user_id = session["user_id"]
+    answer = ""
+    question = ""
+
+    if request.method == "POST":
+        question = request.form["question"]
+        answer = answer_question(user_id, question)
+
+    answer_html = f'<div class="success">{answer}</div>' if answer else ""
+
+    body = f"""
+    {answer_html}
+    <form method="POST">
+        <div class="field">
+            <label>اسألني عن مصاريفك</label>
+            <input type="text" name="question" placeholder="مثال: كم صرفت هذا الشهر؟" value="{question}" required>
+        </div>
+        <input type="submit" value="اسأل">
+    </form>
+    <div class="switch-link"><a href="/dashboard">رجوع للـ Dashboard</a></div>
+    """
+    return render_page("اسأل حِصافة", body)
+
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
