@@ -88,10 +88,46 @@ def add_expense(user_id, amount, category, date, description):
 def get_all_expenses(user_id):
     connection = get_connection()
     cursor = connection.cursor()
-    cursor.execute("SELECT * FROM expenses WHERE user_id = ?", (user_id,))
+    cursor.execute("SELECT * FROM expenses WHERE user_id = ? ORDER BY date DESC", (user_id,))
     rows = cursor.fetchall()
     connection.close()
     return rows
+
+def get_expense_by_id(expense_id, user_id):
+    connection = get_connection()
+    cursor = connection.cursor()
+    cursor.execute("SELECT * FROM expenses WHERE id = ? AND user_id = ?", (expense_id, user_id))
+    row = cursor.fetchone()
+    connection.close()
+    return row
+
+def update_expense(expense_id, user_id, amount, category, date, description):
+    if not isinstance(amount, (int, float)) or amount <= 0:
+        return False
+    try:
+        connection = get_connection()
+        cursor = connection.cursor()
+        cursor.execute("""
+        UPDATE expenses
+        SET amount = ?, category = ?, date = ?, description = ?
+        WHERE id = ? AND user_id = ?
+        """, (amount, category, date, description, expense_id, user_id))
+        connection.commit()
+        connection.close()
+        return True
+    except sqlite3.Error:
+        return False
+
+def delete_expense(expense_id, user_id):
+    try:
+        connection = get_connection()
+        cursor = connection.cursor()
+        cursor.execute("DELETE FROM expenses WHERE id = ? AND user_id = ?", (expense_id, user_id))
+        connection.commit()
+        connection.close()
+        return True
+    except sqlite3.Error:
+        return False
 
 def get_total_expenses(user_id):
     connection = get_connection()

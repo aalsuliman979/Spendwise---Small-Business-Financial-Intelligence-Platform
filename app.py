@@ -3,7 +3,8 @@ from flask import Flask, request, redirect, session
 from db_helper import (
     init_tables, create_user, authenticate_user, add_expense,
     get_total_expenses, get_totals_by_category, get_totals_by_month,
-    forecast_next_month, get_smart_insights, check_budget_alerts, get_recommendations
+    forecast_next_month, get_smart_insights, check_budget_alerts, get_recommendations,
+    get_all_expenses, get_expense_by_id, update_expense, delete_expense
 )
 
 app = Flask(__name__)
@@ -29,6 +30,7 @@ def render_page(title, body):
             display: flex;
             align-items: center;
             justify-content: center;
+            padding: 20px;
         }}
         .auth-card {{
             background: #1c2128;
@@ -49,7 +51,7 @@ def render_page(title, body):
             color: #8b939d;
             margin-bottom: 6px;
         }}
-        input {{
+        input, select {{
             background: #171b21;
             color: #e6e8eb;
             padding: 10px 12px;
@@ -58,7 +60,7 @@ def render_page(title, body):
             width: 100%;
             font-size: 14px;
         }}
-        input:focus {{ outline: none; border-color: #2f81f7; }}
+        input:focus, select:focus {{ outline: none; border-color: #2f81f7; }}
         input[type=submit] {{
             background: linear-gradient(135deg, #2f81f7, #388bfd);
             color: white;
@@ -307,6 +309,7 @@ def dashboard():
     insights = get_smart_insights(user_id)
     budget_alerts = check_budget_alerts(user_id)
     recommendations = get_recommendations(user_id)
+    all_expenses = get_all_expenses(user_id)
 
     html = f"""
     <html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -372,6 +375,20 @@ def dashboard():
         html += f'<div class="row"><span>{month}</span><span class="amount">{amount}</span></div>'
     html += "</div>"
 
+    html += '<div class="section"><div class="section-title">📋 كل المصاريف</div>'
+    for exp in all_expenses:
+        exp_id, exp_user, exp_amount, exp_category, exp_date, exp_desc = exp
+        html += f'''
+        <div class="row">
+            <span>{exp_category} - {exp_amount} ({exp_date})</span>
+            <span>
+                <a href="/edit/{exp_id}" style="color:#58a6ff; margin-left:10px; text-decoration:none;">تعديل</a>
+                <a href="/delete/{exp_id}" style="color:#ff8080; text-decoration:none;" onclick="return confirm('متأكد تبي تحذف هذا المصروف؟')">حذف</a>
+            </span>
+        </div>
+        '''
+    html += "</div>"
+
     html += '<div class="section"><div class="section-title">🧠 تحليل ذكي</div>'
     for insight in insights:
         html += f'<div class="insight-badge">{insight}</div>'
@@ -430,6 +447,68 @@ def add():
     description = request.form["description"]
 
     add_expense(user_id, amount, category, date, description)
+    return redirect("/dashboard")
+
+@app.route("/edit/<int:expense_id>", methods=["GET", "POST"])
+def edit(expense_id):
+    if "user_id" not in session:
+        return redirect("/login")
+
+    user_id = session["user_id"]
+
+    if request.method == "POST":
+        amount = float(request.form["amount"])
+        category = request.form["category"]
+        date = request.form["date"]
+        description = request.form["description"]
+        update_expense(expense_id, user_id, amount, category, date, description)
+        return redirect("/dashboard")
+
+    expense = get_expense_by_id(expense_id, user_id)
+    if not expense:
+        return redirect("/dashboard")
+
+    exp_id, exp_user, exp_amount, exp_category, exp_date, exp_desc = expense
+
+    categories = ["Marketing", "Salaries", "Software", "Utilities", "Rent", "Other"]
+    options_html = ""
+    for cat in categories:
+        selected = "selected" if cat == exp_category else ""
+        options_html += f'<option value="{cat}" {selected}>{cat}</option>'
+
+    body = f"""
+    <form method="POST">
+        <div class="field">
+            <label>المبلغ</label>
+            <input type="number" step="0.01" name="amount" value="{exp_amount}" required>
+        </div>
+        <div class="field">
+            <label>الفئة</label>
+            <select name="category" required>
+                {options_html}
+            </select>
+        </div>
+        <div class="field">
+            <label>التاريخ</label>
+            <input type="date" name="date" value="{exp_date}" required>
+        </div>
+        <div class="field">
+            <label>الوصف</label>
+            <input type="text" name="description" value="{exp_desc or ''}">
+        </div>
+        <input type="submit" value="حفظ التعديل">
+    </form>
+    <div class="switch-link"><a href="/dashboard">رجوع للـ Dashboard</a></div>
+    """
+    return render_page("تعديل مصروف - حِصافة", body)
+
+@app.route("/delete/<int:expense_id>")
+def delete(expense_id):
+    if "user_id" not in session:
+        return redirect("/login")
+
+    user_id = session["user_id"]
+    delete_expense(expense_id, user_id)
     return redirect("/dashboard")
 
 if __name__ == "__main__":
